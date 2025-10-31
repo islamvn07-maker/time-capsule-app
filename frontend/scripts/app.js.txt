@@ -1,0 +1,100 @@
+const API_BASE = 'http://localhost:5000/api';
+
+class TimeCapsuleApp {
+    constructor() {
+        this.initEventListeners();
+        this.loadPublicArchive();
+    }
+
+    initEventListeners() {
+        document.getElementById('createCapsuleBtn').addEventListener('click', () => this.createCapsule());
+        document.getElementById('createNewBtn').addEventListener('click', () => this.showWritingInterface());
+        document.getElementById('shareBtn').addEventListener('click', () => this.shareCapsule());
+    }
+
+    async createCapsule() {
+        const message = document.getElementById('messageInput').value.trim();
+        const duration = document.getElementById('durationSelect').value;
+
+        if (!message) {
+            alert('Please write a message first!');
+            return;
+        }
+
+        const btn = document.getElementById('createCapsuleBtn');
+        btn.textContent = 'Sealing...';
+        btn.disabled = true;
+
+        try {
+            const response = await fetch(`${API_BASE}/create-capsule`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ message, duration }),
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                this.showReceivedCapsule(data);
+            } else {
+                alert('Error creating capsule: ' + data.error);
+            }
+        } catch (error) {
+            alert('Network error: ' + error.message);
+        } finally {
+            btn.textContent = 'Seal Your Capsule & Receive One';
+            btn.disabled = false;
+        }
+    }
+
+    showReceivedCapsule(data) {
+        document.getElementById('writing-interface').classList.add('d-none');
+        document.getElementById('results-interface').classList.remove('d-none');
+        
+        document.getElementById('receivedMessage').textContent = data.receivedMessage;
+        document.getElementById('capsuleDate').textContent = `Originally sealed on: ${new Date(data.receivedDate).toLocaleDateString()}`;
+        document.getElementById('capsuleIdDisplay').textContent = data.yourCapsuleId;
+        
+        this.currentCapsuleId = data.yourCapsuleId;
+        this.loadPublicArchive();
+    }
+
+    showWritingInterface() {
+        document.getElementById('results-interface').classList.add('d-none');
+        document.getElementById('writing-interface').classList.remove('d-none');
+        document.getElementById('messageInput').value = '';
+    }
+
+    shareCapsule() {
+        const url = `${window.location.origin}?capsule=${this.currentCapsuleId}`;
+        navigator.clipboard.writeText(url).then(() => {
+            alert('Capsule URL copied to clipboard!');
+        });
+    }
+
+    async loadPublicArchive() {
+        try {
+            const response = await fetch(`${API_BASE}/public-capsules`);
+            const capsules = await response.json();
+            
+            const archiveContainer = document.getElementById('publicArchive');
+            archiveContainer.innerHTML = capsules.map(capsule => `
+                <div class="card mb-2">
+                    <div class="card-body">
+                        <p class="card-text">${capsule.message}</p>
+                        <small class="text-muted">Sealed on ${new Date(capsule.createdAt).toLocaleDateString()}</small>
+                    </div>
+                </div>
+            `).join('');
+        } catch (error) {
+            console.error('Error loading archive:', error);
+        }
+    }
+}
+
+// Initialize app when page loads
+document.addEventListener('DOMContentLoaded', () => {
+    new TimeCapsuleApp();
+});
